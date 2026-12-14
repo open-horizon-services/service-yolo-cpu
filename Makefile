@@ -1,7 +1,4 @@
 # A yolo plugin using CPU-only (should run anywhere)
-  
-# Include the make file containing all the check-* targets
-include ../../checks.mk
 
 # Give this service a name, version number, and pattern name
 DOCKER_HUB_ID ?= "ibmosquito"
@@ -9,8 +6,25 @@ SERVICE_NAME:="cpu-only"
 SERVICE_VERSION:="1.1.0"
 PATTERN_NAME:="pattern-cpu-only"
 
-# These statements automatically configure some environment variables
-ARCH:=$(shell ../../helper -a)
+# NOTE: `check-dockerhubid` and architecture detection used to come from
+# external files outside this repo that do not exist here (nor in the
+# sibling yolo repos), so every `make` invocation failed before running
+# any target (issue #9). They are inlined below, following the
+# self-contained pattern of open-horizon-services/service-mqtt: ARCH from
+# `hzn architecture`, with a `uname -m` fallback so this Makefile still
+# parses without the Horizon CLI installed.
+
+# Default ARCH to this machine's architecture (as `hzn architecture`
+# reports it; fall back to `uname -m` when `hzn` is not installed).
+ARCH ?= $(shell hzn architecture 2>/dev/null || uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/' -e 's/armv7l/arm/' -e 's/armv6l/arm/')
+
+# Fail early if DOCKER_HUB_ID is unset/empty.
+check-dockerhubid:
+	@docker_hub_id=$$(printf '%s' "$(DOCKER_HUB_ID)" | tr -d '"'); \
+	if [ -z "$$docker_hub_id" ]; then \
+	  echo "ERROR: DOCKER_HUB_ID is not set; export DOCKER_HUB_ID=<your Docker Hub id> and retry." >&2; \
+	  exit 1; \
+	fi
 
 # Leave blank for open DockerHub containers
 # CONTAINER_CREDS:=-r "registry.wherever.com:myid:mypw"
@@ -71,5 +85,5 @@ agent-run:
 agent-stop:
 	hzn unregister -f
 
-.PHONY: build run dev stop clean publish-service publish-pattern agent-run agent-stop
+.PHONY: build run dev stop clean publish-service publish-pattern agent-run agent-stop check-dockerhubid
 
